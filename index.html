@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>XRR fitter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f9fa;--fg:#16232b;--line:#c5d0d6;--fit:#c2410c;--dot:#1d6f8f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10181d;--fg:#e4ecef;--line:#34444e;--fit:#fb923c;--dot:#67c1e0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10181d;--fg:#e4ecef;--line:#34444e;--fit:#fb923c;--dot:#67c1e0;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;max-width:760px;margin:auto;padding:16px}
+input,button,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px}
+button{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px;text-align:left}
+td input{width:100%;box-sizing:border-box;min-width:64px}.wrap{overflow-x:auto}canvas{width:100%}textarea{width:100%;box-sizing:border-box;height:160px}
+</style>
+<h1>XRR fitter</h1>
+<p><label>XRR data (2θ in degrees, intensity) <input type="file" id="file"></label> <button id="demo">Use simulated sample</button></p>
+<p id="info">No data loaded.</p>
+<p>Layer stack, substrate first. Give density (g/cm³) or critical angle 2θ; if both are empty, bulk density is used.</p>
+<div class="wrap"><table id="stack"><tr><th>Material<th>Thickness nm<th>Roughness nm<th>Density<th>Critical 2θ<th></table></div>
+<p><button id="add">Add layer</button> <button id="del">Remove last</button> <label>Thickness range ±% <input id="span" type="number" value="40" min="5" max="90" style="width:70px"></label> <button id="go">Fit</button></p>
+<p id="msg" role="status"></p><canvas id="cv" width="760" height="420"></canvas><p id="dl" hidden><button id="dsam">Save .sam</button> <button id="dset">Save .set</button></p><div class="wrap" id="res"></div>
+<script>
+const TPL={"sam": "[Sample]\r\nNumber of Layer Groups=5\r\n[LayerGroup1]\r\nNumber of Layers=1\r\nGroup Type=3\r\nGroup Number=0\r\nNumber of Repeats=0\r\n[LayerGroup1Layer1]\r\nThickness=600000.000000\r\nRoughness=0.000000\r\nLatCorrLength=100.000000\r\nDensity=2.780500\r\nOriginal Density=2.780500\r\nAdjustingDensity=1\r\nDensity Fluct Start=0.000000\r\nDensity Fluct End=0.000000\r\nDensity Fluct Use=0.000000\r\nThickness Fluct Start=0.000000\r\nThickness Fluct End=0.000000\r\nThickness Fluct Use=0.000000\r\nRoughness Fluct Start=0.000000\r\nRoughness Fluct End=0.000000\r\nRoughness Fluct Use=0.000000\r\nNumber of Phases=1\r\nPhase1Proportion=1.000000\r\nPhase1ID=SiO2\r\nPhase1Space Group=DensityOnly\r\n[LayerGroup2]\r\nNumber of Layers=1\r\nGroup Type=0\r\nGroup Number=1\r\nNumber of Repeats=0\r\n[LayerGroup2Layer1]\r\nThickness=1.005000\r\nRoughness=2.000000\r\nLatCorrLength=100.000000\r\nDensity=2.103900\r\nOriginal Density=2.103900\r\nAdjustingDensity=1\r\nDensity Fluct Start=0.000000\r\nDensity Fluct End=0.000000\r\nDensity Fluct Use=0.000000\r\nThickness Fluct Start=0.000000\r\nThickness Fluct End=0.000000\r\nThickness Fluct Use=0.000000\r\nRoughness Fluct Start=0.000000\r\nRoughness Fluct End=0.000000\r\nRoughness Fluct Use=0.000000\r\nNumber of Phases=1\r\nPhase1Proportion=1.000000\r\nPhase1ID=SiO2\r\nPhase1Space Group=DensityOnly\r\n[Density Links]\r\nNumber of Density Links=0\r\n[Thick Links]\r\nNumber of Thickness Links=0\r\n[Rough Links]\r\nNumber of Roughness Links=0\r\n[Total Links]\r\nNumber of Total Links=0\r\n[Model]\r\nActive=0\r\n[Fractal]\r\nHurst=0.5\r\n[Staircase]\r\nMeanTerraceWidth=600\r\nMeanStepHeight=1\r\nWidthVariance=100\r\nHeightVariance=0.1\r\nRotationAngle=0\r\n[Castellation]\r\nMeanWidthUpperLevel=200\r\nMeanWidthLowerLevel=500\r\nMeanHeight=10\r\nUpperLevelVariance=5\r\nLowerLevelVariance=5\r\nHeightVariance=1\r\nRotationAngle=0\r\n[VerticalCorrelation]\r\nVerticalCorrelationLevel=1\r\nExpInCorrelationFunction=0\r\nCorrelationLength=0.001\r\nReplicationAngle=0\r\nAzimuthalReplicationAngle=0\r\n", "set": "[Simulation Values]\r\nStart=0.1035\r\nEnd=2.7435\r\nStep=0.003\r\nSamLength=0.04\r\nBeamSize=0.0001\r\nUseFactor=1\r\nIntensity=1031046\r\nDivergence=0.004\r\nBackGround=0\r\nUseDiv=1\r\nMonoChromator=0\r\nIntensity Offset=1\r\nSimModeType=1\r\n[Measured Data Correction]\r\nHorizontal Offset=1.4235\r\n[Error Analysis]\r\nError Percentage=5\r\nPlot range=80\r\nPlot Step=8\r\n[Fitting Values]\r\nBackGroundMin=0\r\nBackGroundMax=0\r\nBackGroundStart=5\r\nBackGroundStop=0.1\r\nDivergenceMin=0.0036\r\nDivergenceMax=0.0044\r\nDivergenceStart=5\r\nDivergenceStop=0.1\r\nIntensityMin=872829\r\nIntensityMax=1066791\r\nIntensityStart=5\r\nIntensityStop=0.1\r\nUseBgr=0\r\nUseInt=0\r\nUseDiv=0\r\nUseMinMax=1\r\nSmooth Value=5\r\nSmooth Steps=4\r\nInitial Range=0.35\r\nFinal Range=2.7435\r\nRange Steps=0.3\r\nUseScanRangeForGA=0\r\nPopSize=10\r\nNumGens=500\r\nGAChiStop=5\r\nConvergeVal=0.0005\r\nOverNumGens=10\r\nFitMethod=2\r\nFitValue=116.38\r\n[Layer Parameter Details]\r\nNumber of Layers=5\r\n[Layer1]\r\nDensityInitialVal=2.7805\r\nDensityUse=1\r\nDensityMin=2.2749\r\nDensityMax=2.7805\r\nDensityStart=2\r\nDensityStop=0.1\r\nThickInitialVal=600000\r\nThickUse=0\r\nThickMin=-\r\nThickMax=-\r\nThickStart=-\r\nThickStop=-\r\nRoughInitialVal=0\r\nRoughUse=1\r\nRoughMin=0\r\nRoughMax=0\r\nRoughStart=2\r\nRoughStop=0.1\r\n[Layer2]\r\nDensityInitialVal=2.1\r\nDensityUse=1\r\nDensityMin=2.1\r\nDensityMax=2.8786\r\nDensityStart=3\r\nDensityStop=0.1\r\nThickInitialVal=1.364\r\nThickUse=1\r\nThickMin=1\r\nThickMax=2\r\nThickStart=2\r\nThickStop=0.1\r\nRoughInitialVal=1.944\r\nRoughUse=1\r\nRoughMin=1\r\nRoughMax=2\r\nRoughStart=3\r\nRoughStop=0.1\r\n[DS Simulation Values]\r\nSimulationModel=1\r\nScanType=3\r\nStartAngle=0\r\nEndAngle=1.32\r\nStepAngle=0.003\r\nOmega2ThetaOrOffset=-1.4235\r\nQxStart=-0.002\r\nQxEnd=0.002\r\nQxStep=0.0001\r\nQzStart=0.0005\r\nQzEnd=0.2\r\nQzStep=0.004\r\nIntensity=100000000\r\nUseDivergence=1\r\nDivergence=0.004\r\nBackground=0\r\nRescale=1\r\nAddNoise=0\r\nStepTime=1\r\nBeamWidth=0.15\r\nBeamHeight=10\r\nDetectorSlitWidth=0.1\r\nDetectorSlitHeight=10\r\nDetectorType=2\r\nSampleWidth=20\r\nSampleLength=20\r\nSampleDetectorDistance=320\r\n"};
+const EL={"He":[4.003,3.3942e-05,6.821e-10,0.122],"Li":[6.94,5.093e-05,5.664e-09,0.534],"Be":[9.012,6.795e-05,2.609e-08,1.848],"B":[10.81,8.5013e-05,6.917e-08,2.34],"C":[12.011,0.00010215,1.629e-07,2.2],"N":[14.007,0.00011934,3.116e-07,0.808],"O":[15.999,0.00013665,5.72e-07,1.14],"F":[18.998,0.00015401,9.328e-07,1.5],"Ne":[20.18,0.00017148,1.443e-06,1.207],"Na":[22.99,0.00018901,2.075e-06,0.971],"Mg":[24.305,0.00020668,3.075e-06,1.738],"Al":[26.982,0.00022422,4.099e-06,2.6989],"Si":[28.085,0.00024192,5.514e-06,2.33],"P":[30.974,0.0002597,7.405e-06,1.82],"S":[32.06,0.00027721,9.342e-06,2.07],"Cl":[35.45,0.00029474,1.185e-05,1.56],"Ar":[39.95,0.00031236,1.53e-05,1.4],"K":[39.098,0.00032949,1.874e-05,0.862],"Ca":[40.078,0.00034588,2.227e-05,1.55],"Sc":[44.956,0.00036253,2.725e-05,2.989],"Ti":[47.867,0.00037746,3.17e-05,4.54],"V":[50.941,0.00039164,3.722e-05,6.11],"Cr":[51.996,0.00040464,4.126e-05,7.19],"Mn":[54.938,0.0004151,4.807e-05,7.33],"Fe":[55.845,0.00042181,5.446e-05,7.874],"Co":[58.933,0.00041775,6.046e-05,8.9],"Ni":[58.693,0.00042435,8.895e-06,8.902],"Cu":[63.546,0.00045862,1.031e-05,8.96],"Zn":[65.38,0.00048263,1.194e-05,7.133],"Ga":[69.723,0.00050423,1.361e-05,5.904],"Ge":[72.63,0.00052439,1.561e-05,5.323],"As":[74.922,0.00054396,1.775e-05,5.73],"Se":[78.971,0.00056351,2.005e-05,4.79],"Br":[79.904,0.00058249,2.254e-05,3.12],"Kr":[83.798,0.00060184,2.422e-05,2.16],"Rb":[85.468,0.00062048,2.715e-05,1.532],"Sr":[87.62,0.00063877,3.131e-05,2.54],"Y":[88.906,0.00065731,3.579e-05,4.469],"Zr":[91.224,0.00067574,3.868e-05,6.506],"Nb":[92.906,0.00069435,4.226e-05,8.57],"Mo":[95.95,0.00071232,4.658e-05,10.22],"Tc":[98.0,0.00073005,5.076e-05,11.5],"Ru":[101.07,0.00074792,5.538e-05,12.41],"Rh":[102.905,0.00076569,6.175e-05,12.41],"Pd":[106.42,0.00078358,6.762e-05,12.02],"Ag":[107.868,0.00080057,7.238e-05,10.5],"Cd":[112.414,0.00081723,8.024e-05,8.65],"In":[114.818,0.00083386,8.412e-05,7.31],"Sn":[118.71,0.00084999,9.367e-05,7.31],"Sb":[121.76,0.00086521,9.613e-05,6.691],"Te":[127.6,0.00088146,0.0001148,6.24],"I":[126.904,0.0008962,0.0001177,4.93],"Xe":[131.293,0.00091033,0.000131,3.52],"Cs":[132.905,0.00092199,0.0001398,1.873],"Ba":[137.327,0.00093394,0.0001532,3.5],"La":[138.905,0.00094493,0.0001658,6.145],"Ce":[140.116,0.00095338,0.0001711,6.77],"Pr":[140.908,0.00095917,0.0001793,6.773],"Nd":[144.242,0.00096419,0.0001926,7.008],"Pm":[145.0,0.00096877,0.0002026,7.264],"Sm":[150.36,0.00095844,0.0002233,7.52],"Eu":[151.964,0.00091755,0.0001966,5.244],"Gd":[157.25,0.00092705,0.0002248,7.901],"Tb":[158.925,0.00094751,0.0001562,8.23],"Dy":[162.5,0.00095419,0.0001684,8.551],"Ho":[164.93,0.00086932,6.802e-05,8.795],"Er":[167.259,0.00099325,6.958e-05,9.066],"Tm":[168.934,0.0010327,7.528e-05,9.321],"Yb":[173.045,0.0010638,8.005e-05,6.966],"Lu":[174.967,0.00109,8.531e-05,9.841],"Hf":[178.486,0.0011177,8.958e-05,13.31],"Ta":[180.948,0.0011457,9.293e-05,16.654],"W":[183.84,0.0011705,9.791e-05,19.3],"Re":[186.207,0.0011923,0.0001032,21.02],"Os":[190.23,0.001211,0.0001091,22.57],"Ir":[192.217,0.001232,0.0001155,22.42],"Pt":[195.084,0.0012525,0.0001229,21.45],"Au":[196.967,0.0012725,0.000131,19.3],"Hg":[200.592,0.0012915,0.0001368,13.546],"Tl":[204.38,0.00131,0.0001433,11.85],"Pb":[207.2,0.0013283,0.0001516,11.35],"Bi":[208.98,0.001346,0.0001578,9.747],"Po":[209.0,0.0013618,0.0001646,9.32],"At":[210.0,0.0013806,0.0001765,null],"Rn":[222.0,0.0014023,0.0001868,null],"Fr":[223.0,0.0014218,0.000195,null],"Ra":[226.0,0.0014369,0.0002037,null],"Ac":[227.0,0.0014536,0.0002102,null],"Th":[232.038,0.0014703,0.0002235,11.72],"Pa":[231.036,0.0014816,0.0002384,15.37],"U":[238.029,0.0014727,0.000238,18.95]},DEN={"SiO2":2.2,"Al2O3":3.98,"MgO":3.58,"SrTiO3":5.12,"TiO2":4.23,"TiN":5.4,"Ta2O5":8.2,"HfO2":9.68,"Fe2O3":5.24,"Fe3O4":5.17,"NiO":6.67,"CoO":6.44,"Cr2O3":5.22,"CuO":6.31,"ZnO":5.61,"PtTe2":10.2,"FeTe":6.8,"Bi2Se3":7.51,"Bi2Te3":7.86,"MoS2":5.06,"WTe2":9.43,"Ni0.8Fe0.2":8.72,"Co0.4Fe0.4B0.2":7.7,"GaAs":5.32};
+const WL=1.540598,RAD=Math.PI/180;
+function parse(f){f=f.trim();if(!/^([A-Z][a-z]?(\d*\.?\d+)?)+$/.test(f))throw Error("'"+f+"' is not a formula (try Ti, SiO2, Ni0.8Fe0.2)");
+ let b=0,c=0,m=0,n=0,el;for(const x of f.matchAll(/([A-Z][a-z]?)([\d.]*)/g)){const e=EL[x[1]];if(!e)throw Error("Unknown element "+x[1]);const k=+x[2]||1;m+=k*e[0];b+=k*e[1];c+=k*e[2];n++;el=e}
+ return{re:b/m,im:c/m,bulk:DEN[f]||(n==1?el[3]:null)}}
+function refl(tt,re,im,d,s){const n=re.length,out=new Float64Array(tt.length);
+ for(let q=0;q<tt.length;q++){const k0=2*Math.PI/WL*Math.sin(tt[q]*RAD/2),kr=[k0],ki=[0];
+  for(let j=1;j<=n;j++){const l=n-j,x=k0*k0-4*Math.PI*re[l],y=4*Math.PI*im[l],h=Math.hypot(x,y);kr[j]=Math.sqrt(Math.max(0,(h+x)/2));ki[j]=Math.sqrt(Math.max(0,(h-x)/2))}
+  let Rr=0,Ri=0;
+  for(let j=n-1;j>=0;j--){const l=n-1-j,ar=kr[j],ai=ki[j],br=kr[j+1],bi=ki[j+1];
+   const nr=ar-br,ni=ai-bi,dr=ar+br,di=ai+bi,D=dr*dr+di*di;let fr=(nr*dr+ni*di)/D,fi=(ni*dr-nr*di)/D;
+   let m=Math.exp(-2*(ar*br-ai*bi)*s[l]*s[l]),p=-2*(ar*bi+ai*br)*s[l]*s[l],cr=m*Math.cos(p),ci=m*Math.sin(p);
+   [fr,fi]=[fr*cr-fi*ci,fr*ci+fi*cr];
+   if(j==n-1){Rr=fr;Ri=fi;continue}
+   const th=d[l-1],e=Math.exp(-2*bi*th),er=e*Math.cos(2*br*th),ei=e*Math.sin(2*br*th);
+   const pr=Rr*er-Ri*ei,pi=Rr*ei+Ri*er,ur=fr+pr,ui=fi+pi,vr=1+fr*pr-fi*pi,vi=fr*pi+fi*pr,V=vr*vr+vi*vi;
+   Rr=(ur*vr+ui*vi)/V;Ri=(ui*vr-ur*vi)/V}
+  out[q]=Rr*Rr+Ri*Ri}
+ return out}
+function setup(tt,I,L,span){const P=[],add=(n,v,a,b)=>P.push({n,a,b,v:Math.min(b,Math.max(a,v))});
+ L.forEach((l,i)=>{if(i)add(i+":"+l.m+" thickness_nm",l.t,l.t*(1-span),l.t*(1+span));add(i+":"+l.m+" roughness_nm",l.r,.05,3);add(i+":"+l.m+" density",l.rho,l.rho*(i?.7:.97),l.rho*(i?1.15:1.03))});
+ const pk=Math.log10(Math.max(...I)),bg=Math.log10(Math.max(Math.min(...I),1));
+ add("log10 scale",pk,pk-.5,pk+1.5);add("log10 background",bg,-2,bg+1);add("footprint_deg",.3,.01,1.5);
+ const model=(x,a)=>{let k=0;const re=[],im=[],d=[],s=[];L.forEach((l,i)=>{if(i)d.push(x[k++]*10);s.push(x[k++]*10);const rho=x[k++];re.push(l.u.re*rho);im.push(l.u.im*rho)});
+  const S=10**x[k],B=10**x[k+1],F=Math.sin(x[k+2]*RAD/2);return refl(a,re,im,d,s).map((r,q)=>S*Math.min(1,Math.sin(a[q]*RAD/2)/F)*r+B)};
+ const use=tt.map((t,q)=>q).filter(q=>tt[q]>.15&&I[q]>0),ta=use.map(q=>tt[q]),ly=use.map(q=>Math.log10(I[q]));
+ const cost=x=>{const y=model(x,ta);let c=0;for(let q=0;q<ly.length;q++)c+=(Math.log10(y[q])-ly[q])**2;return c/ly.length};
+ return{P,model,cost}}
+async function solve(S,tick){const{P,cost}=S,D=P.length,N=Math.max(60,8*D),G=700;
+ const pop=Array.from({length:N},(_,i)=>P.map(p=>i?p.a+Math.random()*(p.b-p.a):p.v)),c=pop.map(cost);
+ let best=c.indexOf(Math.min(...c));
+ for(let g=0;g<G;g++){for(let i=0;i<N;i++){const r=()=>pop[Math.random()*N|0],a=r(),b=r(),F=.4+.5*Math.random(),j0=Math.random()*D|0,base=Math.random()<.5?pop[best]:r();
+    const t=pop[i].map((v,j)=>{if(j!=j0&&Math.random()>.85)return v;let w=base[j]+F*(a[j]-b[j]);return w<P[j].a||w>P[j].b?P[j].a+Math.random()*(P[j].b-P[j].a):w});
+    const ct=cost(t);if(ct<c[i]){pop[i]=t;c[i]=ct;if(ct<c[best])best=i}}
+  if(g%10==0){await tick(g/G,Math.sqrt(c[best]))}}
+ return{x:pop[best],rms:Math.sqrt(c[best])}}
+const secs=t=>[...t.matchAll(/\[([^\]]+)\]\r?\n((?:(?!\[).*\r?\n?)*)/g)].map(m=>[m[1],m[2]]);
+const put=(b,kv)=>Object.entries(kv).reduce((s,[k,v])=>s.replace(new RegExp("^"+k+"=[^\\r\\n]*","m"),()=>k+"="+v),b);
+const join=S=>S.map(([n,b])=>"["+n+"]\r\n"+b.replace(/\r\n/g,"\n").replace(/\n+$/,"").replace(/\n/g,"\r\n")+"\r\n").join("");
+const num=v=>v.toFixed(4);
+function makeSam(L){const t=secs(TPL.sam),d=Object.fromEntries(t),out=[["Sample",put(d.Sample,{"Number of Layer Groups":L.length})]];
+ L.forEach((l,i)=>{const s=i?2:1,kv={Roughness:num(l.r),Density:num(l.rho),"Original Density":num(l.rho),Phase1ID:l.m,"Phase1Space Group":"DensityOnly"};if(i)kv.Thickness=num(l.t);
+  out.push(["LayerGroup"+(i+1),put(d["LayerGroup"+s],{"Group Number":i})],["LayerGroup"+(i+1)+"Layer1",put(d["LayerGroup"+s+"Layer1"],kv)])});
+ return join(out.concat(t.filter(([n])=>n!="Sample"&&!n.startsWith("LayerGroup"))))}
+function makeSet(L,tt,I,bg){const t=secs(TPL.set),d=Object.fromEntries(t),out=[];
+ for(let[n,b]of t){if(/^Layer\d+$/.test(n))continue;
+  if(n=="Simulation Values")b=put(b,{Start:num(tt[0]),End:num(tt[tt.length-1]),Step:num((tt[tt.length-1]-tt[0])/(tt.length-1)),Intensity:Math.round(I),BackGround:+bg.toFixed(3)});
+  if(n=="Fitting Values")b=put(b,{IntensityMin:Math.round(.85*I),IntensityMax:Math.round(1.15*I),FitValue:0});
+  if(n=="Layer Parameter Details"){out.push([n,put(b,{"Number of Layers":L.length})]);
+   L.forEach((l,i)=>{const kv={DensityInitialVal:num(l.rho),DensityMin:num(.85*l.rho),DensityMax:num(1.15*l.rho),RoughInitialVal:num(l.r),RoughMin:num(.5*l.r),RoughMax:num(1.5*l.r)};
+    if(i)Object.assign(kv,{ThickInitialVal:num(l.t),ThickMin:num(.8*l.t),ThickMax:num(1.2*l.t)});out.push(["Layer"+(i+1),put(d[i?"Layer2":"Layer1"],kv)])});continue}
+  out.push([n,b])}
+ return join(out)}
+
+const $=i=>document.getElementById(i);let tt,I;
+function row(v=["","","0.5","",""]){const tr=$("stack").insertRow();v.forEach((x,i)=>{const e=document.createElement("input");e.value=x;e.setAttribute("aria-label",["material","thickness","roughness","density","critical angle"][i]);tr.insertCell().append(e)})}
+[["Si","","0.3","2.33",""],["SiO2","1","0.3","2.2",""],["","","0.5","",""]].forEach(v=>row(v));
+$("add").onclick=()=>row();$("del").onclick=()=>{if($("stack").rows.length>3)$("stack").deleteRow(-1)};
+function load(a,b,name){tt=a;I=b;$("info").textContent=name+": "+a.length+" points, 2θ "+a[0]+" to "+a[a.length-1]+"°";$("res").textContent="";$("dl").hidden=true;plot()}
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const a=[],b=[];for(const l of (await f.text()).split("\n")){const p=l.trim().split(/[\s,;]+/);const x=parseFloat(p[0]),y=parseFloat(p[1]);if(isFinite(x)&&isFinite(y)){a.push(x);b.push(y)}}
+ if(a.length<20){tt=I=null;$("info").textContent="That file needs two numeric columns: 2θ and intensity. Export it from X’Pert as .xy.";return}load(a,b,f.name)};
+$("demo").onclick=()=>{while($("stack").rows.length>1)$("stack").deleteRow(-1);
+ [["Si","","0.3","2.33",""],["SiO2","1","0.3","2.2",""],["Ti","5","0.5","4.5",""],["Pt","18","0.5","21.45",""]].forEach(v=>row(v));
+ const M=["Si","SiO2","Ti","Pt"].map(parse),D=[2.33,2.2,4.5,21.45],a=Array.from({length:341},(_,q)=>+(.2+q*.02).toFixed(2));
+ const r=refl(a,M.map((u,i)=>u.re*D[i]),M.map((u,i)=>u.im*D[i]),[13,56,172],[3,3,5,6]);load(a,Array.from(r,v=>+((1e6*v+2)*(1+.08*(Math.random()-.5))).toFixed(2)),"Simulated sample (not real data)")};
+let OUT;
+for(const k of["sam","set"])$("d"+k).onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([OUT[k]]));a.download="fit."+k;document.body.append(a);a.click();a.remove()};
+function plot(fit){const c=$("cv"),g=c.getContext("2d"),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);g.clearRect(0,0,760,420);if(!tt)return;
+ const L=I.map(v=>Math.log10(Math.max(v,.1))),lo=Math.floor(Math.min(...L)),hi=Math.ceil(Math.max(...L)),x0=tt[0],x1=tt[tt.length-1];
+ const X=v=>50+700*(v-x0)/(x1-x0),Y=v=>390-375*(v-lo)/(hi-lo);g.font="13px system-ui";g.fillStyle=css("--fg");g.strokeStyle=css("--line");
+ for(let k=lo;k<=hi;k++){g.fillText("1e"+k,8,Y(k)+4);g.beginPath();g.moveTo(50,Y(k));g.lineTo(750,Y(k));g.stroke()}
+ for(let v=Math.ceil(x0);v<=x1;v++)g.fillText(v+"°",X(v)-6,410);
+ g.fillStyle=css("--dot");tt.forEach((v,q)=>g.fillRect(X(v)-1,Y(L[q])-1,2,2));
+ if(fit){g.strokeStyle=css("--fit");g.lineWidth=1.5;g.beginPath();fit.forEach((v,q)=>g.lineTo(X(tt[q]),Y(Math.log10(v))));g.stroke();g.lineWidth=1}}
+$("go").onclick=async()=>{try{
+ if(!tt)throw Error("Upload an XRR file or use the simulated sample first.");
+ const L=[...$("stack").rows].slice(1).map(r=>[...r.querySelectorAll("input")].map(e=>e.value.trim())).filter(v=>v[0]).map((v,i)=>{const u=parse(v[0]),t=+v[1];
+  if(i&&!(t>0))throw Error("Enter a thickness for "+v[0]);
+  const rho=+v[3]||(+v[4]?Math.PI*(Math.sin(+v[4]*RAD/2)/WL)**2/u.re:u.bulk);if(!rho)throw Error("Enter a density for "+v[0]);return{m:v[0],t,r:+v[2]||.5,rho,u}});
+ if(L.length<2)throw Error("Enter a substrate and at least one film.");
+ $("go").disabled=true;const S=setup(tt,I,L,Math.min(90,Math.max(5,+$("span").value||40))/100);
+ const o=await solve(S,(f,r)=>{$("msg").textContent="Fitting "+Math.round(f*100)+"%, error "+r.toFixed(3);return new Promise(k=>setTimeout(k))});
+ plot(S.model(o.x,tt));let csv="parameter,value,at_limit\n",h="<table><tr><th>Parameter<th>Fitted<th>Note";
+ S.P.forEach((p,j)=>{const e=Math.min(o.x[j]-p.a,p.b-o.x[j])<.01*(p.b-p.a),v=o.x[j].toFixed(3);csv+=p.n+","+v+","+e+"\n";h+="<tr><td>"+p.n+"<td>"+v+"<td>"+(e?"at limit, do not quote":"")});
+ $("res").innerHTML=h+"</table><p>Copy results (CSV)</p>";const t=document.createElement("textarea");t.value=csv;t.readOnly=true;$("res").append(t);
+ let k=0;const R=L.map((l,i)=>{const h=i?o.x[k++]:0;return{m:l.m,t:h,r:o.x[k++],rho:o.x[k++]}});
+ OUT={sam:makeSam(R),set:makeSet(R,tt,10**o.x[k],10**o.x[k+1])};$("dl").hidden=false;
+ $("msg").textContent="Done. RMS error in log10(I): "+o.rms.toFixed(3);
+}catch(e){$("msg").textContent=e.message}$("go").disabled=false};
+</script>
+</html>
