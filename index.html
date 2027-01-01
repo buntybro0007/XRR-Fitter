@@ -12,6 +12,19 @@ input,button,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1
 button{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px;text-align:left}
 td input{width:100%;box-sizing:border-box;min-width:64px}.wrap{overflow-x:auto}canvas{width:100%}textarea{width:100%;box-sizing:border-box;height:160px}
 </style>
+<style>
+:root:root:root{--bg:#08111f;--card:#0e1b30;--ink:#e6eefc;--fg:#e6eefc;--mut:#a9bbd6;--line:#2a436b;--acc:#c4b5fd;--dot:#7dd3fc;--fit:#fdba74;--s:#fb923c;--a:#4ade80;color-scheme:dark}
+body{min-height:100vh;color:#e6eefc;background-color:#08111f;background-image:radial-gradient(ellipse at 50% 0,#17365f 0,transparent 65%),linear-gradient(#7dd3fc12 1px,transparent 1px),linear-gradient(90deg,#7dd3fc12 1px,transparent 1px);background-size:100% 100%,32px 32px,32px 32px}
+h1{font:600 clamp(1.7rem,5vw,2.5rem)/1.2 Georgia,serif;border-bottom:2px solid #c4b5fd;padding-bottom:10px}
+h2,h3{font-family:Georgia,serif;color:#c4b5fd}
+.card,section,#drop{background:#0e1b30e6;border-color:#2a436b;border-radius:10px}
+button{border:1px solid #c4b5fd;color:#c4b5fd;border-radius:6px;cursor:pointer}
+button:hover{background:#c4b5fd;color:#08111f}
+th{color:#c4b5fd}
+.home{display:inline-block;margin:8px 0;color:#c4b5fd;text-decoration:none}
+</style>
+
+<a class="home" href="https://buntybro0007.github.io/fitting-tools/">← All tools</a>
 <h1>XRR fitter</h1>
 <p><label>XRR data (2θ in degrees, intensity) <input type="file" id="file"></label> <button id="demo">Use simulated sample</button></p>
 <p id="info">No data loaded.</p>
