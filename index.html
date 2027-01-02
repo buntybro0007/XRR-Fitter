@@ -26,6 +26,18 @@ th{color:#c4b5fd}
 
 <a class="home" href="https://buntybro0007.github.io/fitting-tools/">← All tools</a>
 <h1>XRR fitter</h1>
+<p><strong>Visitor count:</strong> <img id="hits" alt="loading" style="vertical-align:middle"> <span id="cnote"></span></p>
+<script>
+{
+  const img=document.getElementById('hits'),note=document.getElementById('cnote');
+  const fail=t=>{img.hidden=true;note.textContent=t;};
+  if(location.protocol.startsWith('http')){
+    const path=(location.host+location.pathname).replace(/index\.html$/,'').replace(/\/$/,'');
+    img.onerror=()=>fail('unavailable');
+    img.src='https://hits.sh/'+path+'.svg?label=visits';
+  }else fail('appears once the page is online');
+}
+</script>
 <p><label>XRR data (2θ in degrees, intensity) <input type="file" id="file"></label> <button id="demo">Use simulated sample</button></p>
 <p id="info">No data loaded.</p>
 <p>Layer stack, substrate first. Give density (g/cm³) or critical angle 2θ; if both are empty, bulk density is used.</p>
